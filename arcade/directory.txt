@@ -1,0 +1,11 @@
+  const query=String(b.search||'').trim().slice(0,254).toLowerCase()
+  const filter=({bound:'e.uid is not null',legacy:'e.uid is null',blocked:'p.blocked=1'})[b.filter]||'1'
+  const where=` from players p left join emails e on e.uid=p.id where (${filter}) and (instr(lower(p.id),?) or instr(lower(p.name),?) or instr(lower(coalesce(e.address,'')),?))`
+  const params=[query,query,query]
+  const count=get('select count(*) n'+where,...params).n
+  const page=Math.min(Math.max(0,Math.ceil(count/20)-1),Number.isSafeInteger(b.page)?Math.max(0,b.page):0)
+  const people=all(`select p.id,p.name,p.icon,p.blocked,e.address,
+   (select count(*) from games g where g.uid=p.id) played,
+   (select count(*) from games g where g.uid=p.id and score=1) wins,
+   (select max(stamp) from games g where g.uid=p.id) lastGame`+where+' order by p.rowid desc limit 20 offset ?',...params,page*20)
+  return {cfg:cfg(),rooms,total:get('select count(*) n from players').n,bound:get('select count(*) n from emails').n,people,count,page}

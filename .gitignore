@@ -1,0 +1,14 @@
+.DS_Store
+**/.DS_Store
+**/.env
+**/.env.*
+!**/.env.example
+**/*.sqlite
+**/*.sqlite-*
+**/*.db
+**/*.log
+**/*.bak
+**/node_modules/
+**/publish/
+**/outputs/
+**/.sites-runtime/

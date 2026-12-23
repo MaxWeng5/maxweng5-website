@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Max W. / 管理台</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1100px;padding:0 5vw 100px;background:#f6f5ef;color:#22221e;font:15px/1.6 system-ui}header,footer,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:24px 0;border-bottom:1px solid;margin-bottom:32px}b{font-size:23px;letter-spacing:-1px;margin-right:auto}i{color:#ef432c}small{letter-spacing:2px;font-weight:650}h1{letter-spacing:-2px;font-size:36px;margin:8px 0}button,input,textarea{font:inherit;color:inherit;padding:11px 15px;border:1px solid #d7d6ce;border-radius:9px;background:white}input:not([type=checkbox]),textarea{display:block;width:100%;margin:6px 0 16px}textarea{resize:vertical}button{cursor:pointer;font-weight:600}button:hover,button.on{background:#222;color:white}.accent{background:#cf3621;color:white;border:none}nav{margin-bottom:24px}nav button{background:none;border:none}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px}article,form{padding:22px;background:#fffdf9;border-radius:16px;border:1px solid #e2e1da}form{max-width:440px;margin:12vh auto}footer{position:fixed;bottom:0;left:0;right:0;background:#f6f5eff5;border-top:1px solid #ddd;padding:12px 4%;justify-content:center}output{display:block;color:#ae311d}dialog{width:96vw;height:92vh;border:0;border-radius:14px;padding:10px}iframe{width:100%;height:90%;border:none}dialog::backdrop{background:#1119}[hidden]{display:none!important}.row{justify-content:space-between;padding:12px 0;border-bottom:1px solid #deddd7}@media(max-width:600px){button{padding:9px}nav,footer{gap:5px}body{padding-bottom:150px}output{width:100%;text-align:center}}
+</style>
+<header><b>Max W<i>.</i>　<small>STUDIO</small></b><button id="out" hidden>退出登录</button></header>
+<form id="login" hidden><small>PRIVATE ACCESS / 01</small><h1>个人管理台</h1><label>管理员密钥<input id="key" type="password" required autocomplete="current-password"></label><button class="accent">登录</button><output id="error"></output></form>
+<main hidden id="app"><nav></nav><div id="page"></div>
+<footer><output id="notice" aria-live="polite"></output><button id="save">存草稿</button><button id="preview">预览</button><button id="publish" class="accent">发布</button></footer></main>
+<dialog><button id="close">关闭预览</button><iframe title="主页预览"></iframe></dialog>
+<script>
+const $=s=>document.querySelector(s)
+let d,rev,historyList,tab=0,dirty=false,busy=false
+const note=s=>$('#notice').textContent=s
+async function api(url,data){
+ const res=await fetch('/'+url,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(res.status===401){$('#login').hidden=false;$('#app').hidden=$('#out').hidden=true}
+ const value=await res.json()
+ if(!res.ok)throw Error(value)
+ return value
+}
+function el(tag,parent,text,click){
+ const e=document.createElement(tag);parent.append(e);if(text)e.textContent=text;if(click)e.onclick=click;return e
+}
+function change(){dirty=true;note('尚未保存')}
+function field(parent,name,obj,k,rows){
+ const l=el('label',parent,name),e=el(rows?'textarea':'input',l)
+ if(rows)e.rows=rows
+ e.value=obj[k];e.oninput=()=>{obj[k]=e.value;change()}
+}
+function draw(){
+ const p=$('#page');p.replaceChildren()
+ $('nav').replaceChildren()
+ ;['个人简介','社交与游戏','文章与作品','发布历史'].forEach((s,i)=>el('button',$('nav'),s,()=>{tab=i;draw()}).className=i===tab?'on':'')
+ if(tab===0){
+  const grid=el('section',p)
+  for(const k of ['zh','en']){
+   const col=el('article',grid);el('h2',col,k==='zh'?'中文':'English')
+   d[k].forEach((v,i)=>field(col,['问候','身份','兴趣','未来','想法','个性','结语'][i],d[k],i,Math.min(10,2+Math.floor(v.length/40))))
+  }
+ }else if(tab===1){
+  const box=el('article',p)
+  field(box,'Instagram 用户名',d,'ig');field(box,'抖音号',d,'douyin');field(box,'微信号',d,'wechat')
+  const c=el('input',el('label',box,'显示首页的游戏大厅入口　'));c.type='checkbox';c.checked=d.games;c.onchange=()=>{d.games=c.checked;change()}
+  el('p',box,'隐藏入口后，原游戏网址仍然可用。')
+ }else if(tab===2){
+  el('button',p,'＋ 新文章或作品',()=>{d.posts.unshift({title:'',body:'',link:''});change();draw()})
+  if(!d.posts.length)el('p',p,'还没有文章。发布后会显示在主页底部。')
+  d.posts.forEach((post,i)=>{
+   const box=el('article',p);field(box,'标题',post,'title');field(box,'正文',post,'body',6);field(box,'作品链接（可选，https://）',post,'link')
+   el('button',box,'移除',()=>{if(confirm('从草稿移除这篇内容？')){d.posts.splice(i,1);change();draw()}})
+  })
+ }else{
+  el('p',p,'最近 30 个版本 · 恢复只会替换草稿')
+  historyList.forEach((v,i)=>{const row=el('div',p);row.className='row';el('span',row,(i?'':'当前 · ')+'#'+v.id+'　'+new Date(v.stamp).toLocaleString());el('button',row,'恢复为草稿',()=>{if(confirm('覆盖当前草稿？'))load('restore',{rev,id:v.id})})})
+ }
+}
+async function load(route='state',body){
+ if(busy)return
+ busy=true;$('#app').inert=true
+ try{
+  const r=await api(route,body)
+  d=r.data;rev=r.rev;historyList=r.history;dirty=false
+  $('#login').hidden=true;$('#app').hidden=$('#out').hidden=false
+  draw();note(({save:'草稿已保存',publish:'已发布至内容接口',restore:'已恢复到草稿'})[route]||'')
+ }catch(e){note(e.message);$('#error').textContent=e.message==='请登录'?'':e.message}
+ finally{busy=false;$('#app').inert=false}
+}
+$('#login').onsubmit=async e=>{e.preventDefault();try{await api('login',{key:$('#key').value.trim()});$('#key').value='';if(dirty){$('#login').hidden=true;$('#app').hidden=$('#out').hidden=false}else await load()}catch(e){$('#error').textContent=e.message}}
+$('#save').onclick=()=>load('save',{rev,data:d})
+$('#publish').onclick=()=>{if(confirm('确认公开当前内容？'))load('publish',{rev,data:d})}
+$('#out').onclick=async()=>{if(!dirty||confirm('放弃未保存的修改？')){await api('logout',{});dirty=false;location.reload()}}
+$('#preview').onclick=()=>{const f=$('iframe');f.onload=()=>f.contentWindow.postMessage(d,location.origin);f.src='/preview';$('dialog').showModal()}
+$('#close').onclick=()=>$('dialog').close()
+onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
+load()
+</script></html>

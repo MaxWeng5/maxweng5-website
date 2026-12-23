@@ -1,0 +1,348 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Max W. / 管理台</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1100px;padding:0 5vw 100px;background:#f6f5ef;color:#22221e;font:15px/1.6 system-ui}header,footer,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:24px 0;border-bottom:1px solid;margin-bottom:32px}b{font-size:23px;letter-spacing:-1px;margin-right:auto}i{color:#ef432c}small{letter-spacing:2px;font-weight:650}h1{letter-spacing:-2px;font-size:36px;margin:8px 0}button,input,textarea{font:inherit;color:inherit;padding:11px 15px;border:1px solid #d7d6ce;border-radius:9px;background:white}input:not([type=checkbox]),textarea{display:block;width:100%;margin:6px 0 16px}textarea{resize:vertical}button{cursor:pointer;font-weight:600}button:hover,button.on{background:#222;color:white}.accent{background:#cf3621;color:white;border:none}nav{margin-bottom:24px}nav button{background:none;border:none}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:18px}article,form{padding:22px;background:#fffdf9;border-radius:16px;border:1px solid #e2e1da}form{max-width:440px;margin:12vh auto}footer{position:fixed;bottom:0;left:0;right:0;background:#f6f5eff5;border-top:1px solid #ddd;padding:12px 4%;justify-content:center}output{display:block;color:#ae311d}dialog{width:96vw;height:92vh;border:0;border-radius:14px;padding:10px}iframe{width:100%;height:90%;border:none}dialog::backdrop{background:#1119}[hidden]{display:none!important}.row{justify-content:space-between;padding:12px 0;border-bottom:1px solid #deddd7}@media(max-width:600px){button{padding:9px}nav,footer{gap:5px}body{padding-bottom:150px}output{width:100%;text-align:center}}
+@media(prefers-color-scheme:dark){body,footer,article,form,dialog{background:#12231f;color:#f7f3e7}button,input,select,textarea{background:#213d37;color:#fff;border-color:#648479}button.on,button.accent{background:#ffae8d;color:#152822}small,output{color:#fbc2a9}}nav{flex-wrap:wrap}</style>
+<header><b>Max W<i>.</i>　<small>STUDIO</small></b><button id="out" hidden>退出登录</button></header>
+<form id="login" hidden><small>PRIVATE ACCESS / 01</small><h1>个人管理台</h1><label>管理员密钥<input id="key" type="password" required autocomplete="current-password"></label><button class="accent">登录</button><output id="error"></output></form>
+<main hidden id="app"><nav></nav><div id="page"></div>
+<footer><output id="notice" aria-live="polite"></output><button id="save">存草稿</button><button id="preview">预览</button><button id="publish" class="accent">发布</button></footer></main>
+<dialog><button id="close">关闭预览</button><iframe title="主页预览"></iframe></dialog>
+<script>
+const $=s=>document.querySelector(s)
+let d,rev,historyList,tab=0,dirty=false,busy=false
+const note=s=>$('#notice').textContent=s
+async function api(url,data){
+ const res=await fetch('/'+url,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(res.status===401){$('#login').hidden=false;$('#app').hidden=$('#out').hidden=true}
+ const value=await res.json()
+ if(!res.ok)throw Error(value)
+ return value
+}
+function el(tag,parent,text,click){
+ const e=document.createElement(tag);parent.append(e);if(text)e.textContent=text;if(click)e.onclick=click;return e
+}
+function change(){dirty=true;note('尚未保存')}
+function field(parent,name,obj,k,rows){
+ const l=el('label',parent,name),e=el(rows?'textarea':'input',l)
+ if(rows)e.rows=rows
+ e.value=obj[k];e.oninput=()=>{obj[k]=e.value;change()}
+}
+function draw(){
+ const p=$('#page');p.replaceChildren()
+ $('nav').replaceChildren()
+ ;['个人简介','社交与游戏','文章与作品','发布历史','游戏管理','社区管理','全站设置','操作日志','匿名提问箱','个人专栏','个人动态','个人语录','访客留言簿','近期状态'].forEach((s,i)=>el('button',$('nav'),s,()=>{tab=i;draw()}).className=i===tab?'on':'')
+ $('footer').hidden=tab>=4;if(tab>=10){lifePage(["moment","quote","guest","now"][tab-10]);return}if(tab===8||tab===9){editorial(tab===8?'letters':'essays');return}if(tab===7){auditPage();return}if(tab===6){dashboard();return}if(tab===5){moderation();return}if(tab===4){arcade();return}if(tab===0){
+  const grid=el('section',p)
+  for(const k of ['zh','en']){
+   const col=el('article',grid);el('h2',col,k==='zh'?'中文':'English')
+   d[k].forEach((v,i)=>field(col,['问候','身份','兴趣','未来','想法','个性','结语'][i],d[k],i,Math.min(10,2+Math.floor(v.length/40))))
+  }
+ }else if(tab===1){
+  const box=el('article',p)
+  field(box,'Instagram 用户名',d,'ig');field(box,'抖音号',d,'douyin');field(box,'微信号',d,'wechat')
+  const c=el('input',el('label',box,'显示首页的游戏大厅入口　'));c.type='checkbox';c.checked=d.games;c.onchange=()=>{d.games=c.checked;change()}
+  el('p',box,'隐藏入口后，原游戏网址仍然可用。')
+ }else if(tab===2){
+  el('button',p,'＋ 新文章或作品',()=>{d.posts.unshift({title:'',body:'',link:''});change();draw()})
+  if(!d.posts.length)el('p',p,'还没有文章。发布后会显示在主页底部。')
+  d.posts.forEach((post,i)=>{
+   const box=el('article',p);field(box,'标题',post,'title');field(box,'正文',post,'body',6);field(box,'作品链接（可选，https://）',post,'link')
+   el('button',box,'移除',()=>{if(confirm('从草稿移除这篇内容？')){d.posts.splice(i,1);change();draw()}})
+  })
+ }else{
+  el('p',p,'最近 30 个版本 · 恢复只会替换草稿')
+  historyList.forEach((v,i)=>{const row=el('div',p);row.className='row';el('span',row,(i?'':'当前 · ')+'#'+v.id+'　'+new Date(v.stamp).toLocaleString());el('button',row,'恢复为草稿',()=>{if(confirm('覆盖当前草稿？'))load('restore',{rev,id:v.id})})})
+ }
+}
+async function load(route='state',body){
+ if(busy)return
+ busy=true;$('#app').inert=true
+ try{
+  const r=await api(route,body)
+  d=r.data;rev=r.rev;historyList=r.history;dirty=false
+  $('#login').hidden=true;$('#app').hidden=$('#out').hidden=false
+  draw();note(({save:'草稿已保存',publish:'已发布至内容接口',restore:'已恢复到草稿'})[route]||'')
+ }catch(e){note(e.message);$('#error').textContent=e.message==='请登录'?'':e.message}
+ finally{busy=false;$('#app').inert=false}
+}
+$('#login').onsubmit=async e=>{e.preventDefault();try{await api('login',{key:$('#key').value.trim()});$('#key').value='';if(dirty){$('#login').hidden=true;$('#app').hidden=$('#out').hidden=false}else await load()}catch(e){$('#error').textContent=e.message}}
+$('#save').onclick=()=>load('save',{rev,data:d})
+$('#publish').onclick=()=>{if(confirm('确认公开当前内容？'))load('publish',{rev,data:d})}
+$('#out').onclick=async()=>{if(!dirty||confirm('放弃未保存的修改？')){await api('logout',{});dirty=false;location.reload()}}
+$('#preview').onclick=()=>{const f=$('iframe');f.onload=()=>f.contentWindow.postMessage(d,location.origin);f.src='/preview';$('dialog').showModal()}
+$('#close').onclick=()=>$('dialog').close()
+onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
+load()
+let search='',filter='all',page=0,sequence=0
+async function arcade(action={}){
+ const seq=++sequence,p=$('#page')
+ p.replaceChildren()
+ el('p',p,'正在读取牌桌…')
+ try{
+  const v=await api('arcade',{...action,search,filter,page})
+  if(seq!==sequence||tab!==4)return
+  p.replaceChildren()
+  el('h2',p,'游戏管理')
+  if(action.a==='deletePlayer')el('p',p,v.deleted===action.id?'已删除账号 '+action.id:'未确认删除，请检查服务器版本并刷新')
+  el('p',p,'注册玩家 '+v.total+'　·　未过期房间 '+v.rooms.length+'　·　对局中 '+v.rooms.filter(r=>r.live).length)
+  const accounts=el('article',p)
+  accounts.style.marginBottom='24px'
+  el('h3',accounts,'玩家账号 · 邮箱登录')
+  if(v.bound==null){el('p',accounts,'牌桌服务尚未更新，请检查账号管理部署。');return}
+  el('p',accounts,'已绑定邮箱 '+v.bound+'　·　未绑定 '+(v.total-v.bound))
+  const q=el('input',accounts);q.placeholder='搜索邮箱、昵称或好友编号';q.value=search;q.type='search';q.maxLength=254
+  function lookup(f=filter){search=q.value.trim();filter=f;page=0;arcade()}
+  q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)lookup()}
+  const buttons=el('div',accounts);buttons.className='row'
+  el('button',buttons,'搜索',()=>lookup()).className='accent'
+  for(const [k,text] of Object.entries({all:'全部',bound:'已绑定',legacy:'未绑定',blocked:'已停用'})){
+   const btn=el('button',buttons,text,()=>lookup(k));btn.className=filter===k?'on':''
+  }
+  page=v.page
+  el('p',accounts,v.count?'共 '+v.count+' 个账号':'没有匹配的玩家')
+  for(const u of v.people){
+   const row=el('div',accounts);row.className='row'
+   const info=el('div',row);info.style.cssText='min-width:0;overflow-wrap:anywhere'
+   el('strong',info,u.icon+' '+u.name+(u.blocked?' · 已停用':''))
+   el('div',info,'编号 '+u.id+' · '+u.played+' 局 / '+u.wins+' 胜'+(u.lastGame?' · 上次对局 '+new Date(u.lastGame).toLocaleDateString():''))
+   if(u.address){
+    const line=el('div',info)
+    const masked=u.address[0]+'***'+u.address.slice(u.address.lastIndexOf('@'))
+    const label=el('span',line,masked+' ')
+    const toggle=el('button',line,'查看邮箱',()=>{
+     const show=toggle.textContent==='查看邮箱'
+     label.textContent=(show?u.address:masked)+' '
+     toggle.textContent=show?'隐藏':'查看邮箱'
+    })
+   }else el('div',info,'未绑定邮箱 · 私人登录码')
+   const role=el('select',info)
+   for(const t of ['','站长','管理员','元老用户'])el('option',role,t||'普通用户').value=t
+   role.value=u.title
+   const muted=el('input',el('label',info,'禁言 '));muted.type='checkbox';muted.style.width='auto';muted.checked=!!u.muted
+   el('button',info,'保存身份和禁言',()=>{if(confirm('更新 '+u.name+'？身份仅作展示。'))arcade({a:'badge',id:u.id,title:role.value,muted:muted.checked})})
+   const detail=el('div',info)
+   el('button',info,'检查个人空间',async()=>{
+    try{
+     const data=await api('arcade',{a:'inspect',id:u.id});detail.replaceChildren()
+     el('p',detail,data.bio||'未填写签名')
+     previewPhoto(detail,data.avatar);previewPhoto(detail,data.cover)
+     el('button',detail,'清除头像和背景',()=>{if(confirm('确定清除 '+u.name+' 的自定义图片？'))arcade({a:'clearPhotos',id:u.id})})
+    }catch(e){alert(e.message)}
+   })
+   const remove=el('button',info,'删除账号',()=>{
+    const value=prompt('永久删除「'+u.name+'」的账号？全部设备将退出，资料、战绩、好友、双方私信、群聊发言、动态及其下所有回复都会删除。原邮箱可以重新注册。此操作无法在后台撤销。\n请输入好友编号 '+u.id+' 确认')
+    if(value===null)return
+    if(value.trim()!==u.id)return alert('编号不匹配，未删除')
+    arcade({a:'deletePlayer',id:u.id,name:u.name,confirmId:value.trim()})
+   })
+   remove.style.cssText='background:#a42121;color:white'
+   const label=u.blocked?'恢复':'停用'
+   el('button',row,label,()=>{if(confirm(label+'玩家 '+u.name+'（'+u.id+'）的账号？'))arcade({a:'block',id:u.id,blocked:!u.blocked})})
+  }
+  if(v.count>20){
+   const pages=el('div',accounts);pages.className='row'
+   el('button',pages,'上一页',()=>{page--;arcade()}).disabled=!page
+   el('span',pages,(page+1)+' / '+Math.ceil(v.count/20))
+   el('button',pages,'下一页',()=>{page++;arcade()}).disabled=(page+1)*20>=v.count
+  }
+  const box=el('article',p)
+  el('h3',box,'联机大厅公告与维护')
+  const msg=el('input',box);msg.value=v.cfg.notice;msg.maxLength=120;msg.placeholder='大厅公告，留空即撤下'
+  const names={g:'干瞪眼',d:'斗地主',s:'双扣',f:'五子棋',w:'谁是卧底',t:'德州扑克'},checks={}
+  for(const k in names){
+   const c=el('input',el('label',box,'暂停 '+names[k]+' '));c.type='checkbox';c.checked=v.cfg.pause.includes(k);checks[k]=c
+  }
+  el('p',box,'维护会暂停建房、加入和开新局，正在进行的对局可继续。刷新大厅后可见新公告。')
+  el('button',box,'立即应用',()=>{if(confirm('立即更新联机大厅公告及维护状态？'))arcade({a:'config',notice:msg.value,pause:Object.keys(checks).filter(k=>checks[k].checked)})}).className='accent'
+  el('h3',p,'房间 · 最近 24 小时')
+  el('button',p,'刷新列表',()=>arcade())
+  for(const r of v.rooms){
+   const row=el('div',p);row.className='row'
+   el('span',row,r.id+'　'+names[r.mode]+' · '+r.n+' 人 · '+(r.live?'对局中':'等待中'))
+   el('button',row,'解散',()=>{if(confirm('解散 '+r.id+'？本局将立即中断，不计战绩。'))arcade({a:'close',id:r.id,rev:r.rev,time:r.time})})
+  }
+ }catch(e){if(tab===4){p.textContent=e.message;el('button',p,'返回玩家列表',()=>arcade())}}
+}
+async function moderation(before){
+ const box=$('#page')
+ box.replaceChildren()
+ el('h2',box,'社区管理')
+ el('p',box,'隐藏群聊消息后，所有玩家将在下次同步时看到更新。可审核动态、配图和评论，私信不在此处展示。')
+ try{
+  const {rows}=await api('arcade',{a:'wallList',before})
+  if(tab!==5)return
+  el('button',box,'最近发布',()=>moderation())
+  if(!rows.length)el('p',box,'暂无内容')
+  for(const item of rows.slice(0,30)){
+   const card=el('article',box)
+   el('strong',card,'#'+item.id+' · '+(item.parent?'评论 #'+item.parent:item.category)+' · '+item.name+' ('+item.author+')')
+   previewPhoto(card,item.photo)
+   const body=el('p',card,item.body);body.style.overflowWrap='anywhere'
+   el('p',card,new Date(item.stamp).toLocaleString())
+   const label=item.hidden?'恢复':'隐藏'
+   el('button',card,label,async()=>{if(confirm(label+'这条内容？')){try{await api('arcade',{a:'moderate',id:item.id,hidden:!item.hidden});moderation(before)}catch(e){alert(e.message)}}})
+  }
+  if(rows.length>30)el('button',box,'更早内容',()=>moderation(rows[29].id))
+ }catch(e){box.textContent=e.message}
+}
+function previewPhoto(p,jpg){
+ if(!jpg)return
+ const img=el('img',p);img.src='data:image/jpeg;base64,'+jpg
+ img.style.cssText='display:block;max-width:100%;max-height:320px;object-fit:contain'
+}
+async function dashboard(){
+ const p=$('#page')
+ try{
+  const s=await api('arcade',{a:'dashboard'})
+  if(tab!==6)return
+  p.replaceChildren()
+  el('h2',p,'全站设置')
+  const box=el('article',p)
+  el('h3',box,'全站公告')
+  const msg=el('textarea',box);msg.maxLength=160;msg.value=s.notice;msg.placeholder='留空撤下公告'
+  el('h3',box,'开放板块')
+  el('p',box,'勾选即开放。关闭游戏保留已开始的对局。主页显示开关只控制展示，已公开内容仍可能通过公开接口读取。')
+  const choices={}
+  for(const [k,t] of Object.entries({games:'游戏大厅',group:'社区群聊',feed:'动态广场',dm:'好友私信',space:'个人空间',bio:'主页简介',works:'文章与作品',links:'社交链接'})){
+   const l=el('label',box,t+' '),c=el('input',l);c.type='checkbox';c.style.width='auto';c.checked=!s.flags.includes(k);choices[k]=c
+  }
+  const save=el('button',box,'应用全站设置',async()=>{
+   if(!confirm('发布当前公告和板块设置？'))return
+   save.disabled=true
+   try{await api('arcade',{a:'settings',flags:Object.keys(choices).filter(k=>!choices[k].checked),notice:msg.value.trim()});save.textContent='已保存 · 再次应用'}catch(e){alert(e.message)}finally{save.disabled=false}
+  });save.className='accent'
+  el('h2',p,'每日访问与活跃')
+  el('p',p,'北京时间 · 最近 30 个有数据的日期。访问量按页面加载统计，活跃人数按登录账号每日去重。')
+  el('button',p,'刷新数据',()=>dashboard())
+  if(!s.days.length)el('p',p,'等待首次访问')
+  for(const r of s.days){
+   const item=el('div',p);item.className='row'
+   el('b',item,r.day);el('span',item,r.pv+' 次访问');el('span',item,r.active+' 位活跃用户')
+  }
+ }catch(e){p.textContent=e.message}
+}
+async function auditPage(){
+ const p=$('#page')
+ try{
+  const {rows}=await api('audit',{})
+  if(tab!==7)return
+  p.replaceChildren()
+  el('h2',p,'管理操作日志')
+  el('p',p,'最近 100 次操作 · 使用同一管理员密钥的操作无法区分具体人员。')
+  el('button',p,'刷新',auditPage)
+  for(const r of rows){
+   const line=el('div',p);line.className='row'
+   el('span',line,new Date(r.stamp).toLocaleString());el('strong',line,r.action);el('span',line,r.target||'—')
+  }
+ }catch(e){p.textContent=e.message}
+}
+
+function renderWriting(p,text){
+ for(const line of text.split(/\n\s*\n|\n(?=## |> )/)){
+  const tag=line.startsWith('## ')?'h3':line.startsWith('> ')?'blockquote':'p'
+  const e=document.createElement(tag)
+  e.style.whiteSpace='pre-wrap';e.style.overflowWrap='anywhere'
+  e.textContent=line.slice(tag==='p'?0:tag==='h3'?3:2);p.append(e)
+ }
+}
+async function editorial(type,offset=0){
+ const page=$('#page'),index=tab,isQ=type==='letters'
+ const call=(action,data={})=>api('desk',{type,action,...data})
+ const report=e=>alert(e.message)
+ function edit(row){
+  page.replaceChildren()
+  const box=el('article',page)
+  el('h2',box,isQ?'回复匿名提问':'撰写专栏')
+  function fieldInput(label,key,max,rows){
+   const x=el(rows?'textarea':'input',el('label',box,label))
+   if(rows)x.rows=rows
+   x.maxLength=max;x.value=row[key]||''
+   return x
+  }
+  let title,category,body,pinned
+  if(isQ){
+   el('p',box,row.question).style.whiteSpace='pre-wrap'
+   el('p',box,'公开后所有访客都能看到原问题和回复。请先确认两者都不含私人信息。')
+   body=fieldInput('我的回复','answer',5000,8)
+  }else{
+   title=fieldInput('标题','title',100)
+   category=fieldInput('分类','category',24)
+   pinned=el('input',el('label',box,'置顶 '));pinned.type='checkbox';pinned.checked=!!row.pinned;pinned.style.width='auto'
+   body=fieldInput('正文 · 用 ## 加空格写小标题，用 > 加空格写引用，空行分段','body',40000,16)
+   el('p',box,'存草稿不会改变已发布的文章。')
+   const preview=el('div',box)
+   el('button',box,'预览正文',()=>{preview.replaceChildren();el('h2',preview,title.value);renderWriting(preview,body.value)})
+  }
+  const controls=el('div',box);controls.className='row'
+  const mutate=async action=>{
+   if(action!=='save'&&!confirm(({publish:'确认向所有访客公开？',hide:'撤下线上内容？未保存的更改将丢失。',delete:'确认彻底删除这条内容？'})[action]))return
+   controls.inert=true
+   try{
+    await call(action,{id:row.id,revision:row.revision,...(isQ?{answer:body.value}:{title:title.value,category:category.value,body:body.value,pinned:pinned.checked})})
+    if(tab===index)editorial(type,action==='delete'?0:offset)
+   }catch(e){report(e)}finally{controls.inert=false}
+  }
+  if(!isQ||!row.visible)el('button',controls,'存草稿',()=>mutate('save'))
+  el('button',controls,isQ?'公开问题与回复':'发布文章',()=>mutate('publish')).className='accent'
+  if(isQ?row.visible:row.public)el('button',controls,'撤下',()=>mutate('hide'))
+  if(row.id)el('button',controls,'删除',()=>mutate('delete'))
+  el('button',controls,'返回列表',()=>editorial(type,offset))
+ }
+ try{
+  const {rows}=await call('list',{offset})
+  if(tab!==index)return
+  page.replaceChildren()
+  el('h2',page,isQ?'匿名提问箱':'个人专栏')
+  if(!isQ)el('button',page,'＋ 写文章',()=>edit({id:0})).className='accent'
+  el('button',page,'刷新',()=>editorial(type,offset))
+  if(!rows.length)el('p',page,isQ?'还没有收到问题。':'还没有文章。')
+  for(const row of rows.slice(0,20)){
+   const item=el('div',page);item.className='row';item.style.overflowWrap='anywhere'
+   el('small',item,row.visible?'已公开':isQ&&!row.answer?'待回复':'未公开')
+   el('b',item,(isQ?row.question:row.title).slice(0,80))
+   el('button',item,isQ?'查看与回复':'编辑',async()=>{try{const data=await call('get',{id:row.id});if(tab===index)edit(data)}catch(e){report(e)}})
+  }
+  if(offset)el('button',page,'上一页',()=>editorial(type,offset-20))
+  if(rows.length>20)el('button',page,'下一页',()=>editorial(type,offset+20))
+ }catch(e){page.textContent=e.message}
+}
+async function lifePage(kind,offset=0){
+ const index=tab,page=$('#page'),guest=kind==='guest'
+ const call=(action,data={})=>api('desk',{type:'life',kind,action,offset,...data})
+ const title={moment:'个人动态',quote:'个人语录',now:'近期状态',guest:'访客留言簿'}[kind]
+ try{
+ const {rows}=await call('list')
+ if(index!==tab)return
+ page.replaceChildren();el('h2',page,title)
+ el('p',page,({guest:'审核后才会公开。可直接通过，也可填写回复。',moment:'主页按新到旧展示最近 50 条公开动态。',quote:'每次打开主页随机展示一条公开语录。',now:'发布新状态后，旧状态会自动撤下。'})[kind])
+ function editor(row){
+  const card=el('article',page)
+  el('strong',card,row.id?(row.visible?'已公开':guest?'待审核 / 已隐藏':'未公开')+' · '+new Date(row.stamp).toLocaleString():'新增'+title)
+  if(guest)el('p',card,row.body).style.whiteSpace='pre-wrap'
+  const input=el('textarea',card);input.rows=kind==='moment'?5:3;input.maxLength=guest?1000:kind==='moment'?3000:500
+  input.placeholder=guest?'站长回复（可选）':'写下你的内容';input.value=(guest?row.reply:row.body)||''
+  function btn(label,action){
+   const button=el('button',card,label,async()=>{
+    if(action==='delete'&&!confirm('永久删除这条内容？'))return
+    button.disabled=true
+    try{
+     await call(action,{id:row.id,revision:row.revision,[guest?'reply':'body']:input.value})
+     if(index===tab)lifePage(kind,action==='delete'||!row.id?0:offset)
+    }catch(e){alert(e.message);button.disabled=false}
+   })
+   if(action==='publish')button.className='accent'
+  }
+  btn(guest?'通过并公开':'发布','publish')
+  if(!row.visible&&!guest)btn('保存草稿','save')
+  if(row.visible)btn('撤下','hide')
+  if(row.id)btn('删除','delete')
+ }
+ if(!guest&&!offset)editor({id:0})
+ rows.slice(0,20).forEach(editor)
+ if(guest&&!rows.length)el('p',page,'暂时没有留言')
+ if(offset)el('button',page,'上一页',()=>lifePage(kind,offset-20))
+ if(rows.length>20)el('button',page,'下一页',()=>lifePage(kind,offset+20))
+ }catch(e){if(index===tab)page.textContent=e.message}
+}
+
+</script></html>

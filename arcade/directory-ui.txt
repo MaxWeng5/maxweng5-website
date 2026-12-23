@@ -1,0 +1,39 @@
+  const accounts=el('article',p)
+  accounts.style.marginBottom='24px'
+  el('h3',accounts,'玩家账号 · 邮箱登录')
+  if(v.bound==null){el('p',accounts,'牌桌服务尚未更新，请检查账号管理部署。');return}
+  el('p',accounts,'已绑定邮箱 '+v.bound+'　·　未绑定 '+(v.total-v.bound))
+  const q=el('input',accounts);q.placeholder='搜索邮箱、昵称或好友编号';q.value=search;q.type='search';q.maxLength=254
+  function lookup(f=filter){search=q.value.trim();filter=f;page=0;arcade()}
+  q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)lookup()}
+  const buttons=el('div',accounts);buttons.className='row'
+  el('button',buttons,'搜索',()=>lookup()).className='accent'
+  for(const [k,text] of Object.entries({all:'全部',bound:'已绑定',legacy:'未绑定',blocked:'已停用'})){
+   const btn=el('button',buttons,text,()=>lookup(k));btn.className=filter===k?'on':''
+  }
+  page=v.page
+  el('p',accounts,v.count?'共 '+v.count+' 个账号':'没有匹配的玩家')
+  for(const u of v.people){
+   const row=el('div',accounts);row.className='row'
+   const info=el('div',row);info.style.cssText='min-width:0;overflow-wrap:anywhere'
+   el('strong',info,u.icon+' '+u.name+(u.blocked?' · 已停用':''))
+   el('div',info,'编号 '+u.id+' · '+u.played+' 局 / '+u.wins+' 胜'+(u.lastGame?' · 上次对局 '+new Date(u.lastGame).toLocaleDateString():''))
+   if(u.address){
+    const line=el('div',info)
+    const masked=u.address[0]+'***'+u.address.slice(u.address.lastIndexOf('@'))
+    const label=el('span',line,masked+' ')
+    const toggle=el('button',line,'查看邮箱',()=>{
+     const show=toggle.textContent==='查看邮箱'
+     label.textContent=(show?u.address:masked)+' '
+     toggle.textContent=show?'隐藏':'查看邮箱'
+    })
+   }else el('div',info,'未绑定邮箱 · 私人登录码')
+   const label=u.blocked?'恢复':'停用'
+   el('button',row,label,()=>{if(confirm(label+'玩家 '+u.name+'（'+u.id+'）的账号？'))arcade({a:'block',id:u.id,blocked:!u.blocked})})
+  }
+  if(v.count>20){
+   const pages=el('div',accounts);pages.className='row'
+   el('button',pages,'上一页',()=>{page--;arcade()}).disabled=!page
+   el('span',pages,(page+1)+' / '+Math.ceil(v.count/20))
+   el('button',pages,'下一页',()=>{page++;arcade()}).disabled=(page+1)*20>=v.count
+  }

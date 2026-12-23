@@ -1,0 +1,30 @@
+ if(path==='/guest'||path==='/ask'||path.startsWith('/journal')){
+  const allowed=['https://maxweng5.com','https://play.maxweng5.com']
+  if(allowed.includes(h.origin)){res.setHeader('Access-Control-Allow-Origin',h.origin);res.setHeader('Vary','Origin')}
+  if(get&&path==='/journal'){
+   const entries=many("select id,stamp,json_extract(public,'$.title') title,json_extract(public,'$.category') category,json_extract(public,'$.pinned') pinned from essays where public is not null order by pinned desc,stamp desc,id desc")
+   const life={}
+   for(const k of ['moment','quote','guest','now'])life[k]=many('select body,reply,stamp from life where visible=1 and kind=? order by id desc limit ?',k,k==='quote'?200:50)
+   return send(200,{entries,life,answers:many('select question,answer from letters where visible=1 order by stamp desc limit 50')})
+  }
+  if(get&&/^\/journal\/[0-9]{1,15}$/.test(path)){
+   const row=one('select public,stamp from essays where id=? and public is not null',Number(path.slice(9)))
+   return row?send(200,{...JSON.parse(row.public),stamp:row.stamp}):send(404,'文章已撤下')
+  }
+  if(!['/ask','/guest'].includes(path)||req.method!=='POST'||!allowed.includes(h.origin)||h['content-type']?.split(';')[0]!=='text/plain')return send(403,'请求无效')
+  let size=0,parts=[]
+  for await(const part of req){if((size+=part.length)>2400)return send(413,'问题太长');parts.push(part)}
+  const text=Buffer.concat(parts).toString().trim()
+  if(!text||text.length>500)return send(400,'请填写 1–500 字的问题')
+  const ip=h['cf-connecting-ip']||req.socket.remoteAddress
+  if((throttle.get(ip)||0)>=5||throttle.size>10000)return send(429,'提问频繁，请稍后再试')
+  throttle.set(ip,(throttle.get(ip)||0)+1)
+  if(path==='/guest'){
+   if(!one("select 1 from life where kind='guest' and body=? and stamp>?",text,Date.now()-600000))
+    db.prepare("insert into life(kind,body,visible,stamp) values('guest',?,0,?)").run(text,Date.now())
+   return send(200,{ok:true})
+  }
+  if(!one('select 1 from letters where question=? and stamp>?',text,Date.now()-600000))
+   db.prepare('insert into letters(question,stamp) values(?,?)').run(text,Date.now())
+  return send(200,{ok:true})
+ }

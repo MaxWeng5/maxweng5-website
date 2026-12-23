@@ -1,0 +1,10 @@
+#hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(20%,1fr));gap:clamp(10px,1.3vw,22px);margin:10px 0 0;flex:none}
+#hub a:not([hidden]){display:flex;flex-direction:column;position:relative;align-items:flex-start;gap:8px;padding:clamp(14px,1.7vw,25px);border-radius:20px;color:#191915!important;white-space:normal;transition:transform .2s}
+#hub span{font:600 clamp(10px,.9vw,13px) monospace;letter-spacing:.05em}
+#hub a:after{content:'↗';position:absolute;right:8%;top:6%;font:24px Arial}
+#hub svg{width:54%;height:clamp(80px,9vw,130px);align-self:center;transition:transform .25s}
+#hub b{font-size:clamp(21px,2.1vw,35px);line-height:1.25;letter-spacing:-.04em}
+#hub a:focus-visible{outline:3px solid currentColor;outline-offset:4px}
+#pending:not(:empty){padding:14px 0}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){#hub a:hover{transform:translateY(-4px)}#hub a:hover svg{transform:rotate(-6deg) scale(1.07)}}
+@media(max-width:760px){#hub{grid-template-columns:repeat(2,minmax(0,1fr))}#hub a:not([hidden]){gap:5px;border-radius:15px;padding:13px 10px}#hub svg{height:70px;width:68%}#hub a:after{font-size:18px}#hub b{font-size:clamp(17px,5vw,24px)}#hub span{font-size:9px}}

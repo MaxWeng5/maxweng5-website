@@ -1,0 +1,62 @@
+if(req.url==='/chat-v1.js'){res.setHeader('Content-Type','application/javascript');res.setHeader('Cache-Control','no-store');res.end(readFileSync('chat.js'));return}
+if(req.url==='/party-api'||req.url==='/social'||req.url==='/chat'||req.url==='/table'||req.url==='/account'){
+ res.setHeader('Cache-Control','no-store')
+ res.setHeader('Content-Type','application/json')
+ const secure=req.headers.host==='play.maxweng5.com'&&req.headers['x-forwarded-proto']==='https'&&req.headers.origin==='https://play.maxweng5.com'
+ if(req.method!=='POST'||req.headers['content-type']!=='application/json')throw '请求无效'
+ const cookie=secure?req.headers.cookie?.match(/(?:^|; *)__Host-mw=([0-9a-f]{64})(?:;|$)/)?.[1]||'':''
+ const b=await body(req)
+ if(req.url==='/party-api'){
+  if(!secure)throw '请从游戏大厅进入'
+  if(b.a==='create'){
+   const k='newparty:'+(req.headers['cf-connecting-ip']||req.socket.remoteAddress)
+   const n=(limits.get(k)||0)+1;limits.set(k,n)
+   if(n>20)throw '创建频繁，请稍后重试'
+  }
+  res.end(JSON.stringify(playParty(b,cookie)));return
+ }
+ if(req.url==='/table'&&b.a==='create'&&!['g','s','d'].includes(b.mode))throw '请从对应入口开房'
+ if((req.url==='/table'||req.url==='/chat')&&b.a!=='create'&&/^\d{6}$/.test(String(b.id))){
+  const row=d.prepare('select data from rooms where id=?').get(String(b.id))
+  if(row&&['f','w','t'].includes(JSON.parse(row.data).mode))throw '请从相应游戏入口加入'
+ }
+ if(req.url==='/social'){
+  if(!secure)throw '请通过游戏大厅进入社区'
+  if(['photo','post','reply','like','send','visit','avatars'].includes(b.a)){
+   const k='social:'+b.a+':'+(req.headers['cf-connecting-ip']||req.socket.remoteAddress)
+   const n=(limits.get(k)||0)+1;limits.set(k,n)
+   if(n>(b.a==='photo'?12:90))throw '操作频繁，请稍后重试'
+  }
+  res.end(JSON.stringify(net.handle(b,cookie)));return
+ }
+ if(req.url==='/account'){
+  if(!secure)throw '请通过 https://play.maxweng5.com 登录'
+  const member=hub.member(cookie)
+  net.check(b.a,member)
+  if(b.a==='pulse')net.visit(member)
+  if(!['state','pulse'].includes(b.a)){
+   const ip=req.headers['cf-connecting-ip']||req.socket.remoteAddress
+   const n=(limits.get(ip)||0)+1;limits.set(ip,n)
+   if(n>30)throw '请求频繁，稍后再试'
+  }
+  if(['sendCode','verifyCode'].includes(b.a)&&req.socket.remoteAddress!=='127.0.0.1')throw '请通过牌桌域名访问'
+  const set=t=>res.setHeader('Set-Cookie','__Host-mw='+t+'; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age='+(t?2592000:0))
+  const result=['sendCode','verifyCode'].includes(b.a)?await hub.emailAccount(b,cookie,set,mail,req.headers['cf-connecting-ip']||req.socket.remoteAddress):hub.account(b,cookie,set)
+  if(result.card)net.decorate(result.card)
+  result.flags=net.settings().flags
+  result.mail=!!mailToken
+  res.end(JSON.stringify(result));return
+ }
+ net.check(b.a,hub.member(cookie))
+ if(req.url==='/chat'){
+  if(!secure||!['chatRead','chatSend'].includes(b.a))throw '聊天请求无效'
+  hub.identify(b,cookie)
+  res.end(JSON.stringify(chat.handle(b)));return
+ }
+ hub.identify(b,cookie)
+ const result=await api(new Request('http://localhost/table',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}),db)
+ const out=await result.json()
+ if(!out.error&&(b.a==='create'||(b.a==='leave'&&!out.ps.length)))chat.clear(out.id)
+ res.end(JSON.stringify(out));return
+}
+if(req.url.split('?')[0]==='/profile.js'){res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/javascript');res.end(readFileSync('profile.js'));return}

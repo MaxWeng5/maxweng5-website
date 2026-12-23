@@ -1,0 +1,25 @@
+main{max-width:1240px}header{height:82px}header svg{width:100px}
+article{grid-template-columns:55% 45%;padding:clamp(34px,4vw,65px) 0}
+figure{isolation:isolate;position:relative;padding:3%}
+figure:before{content:'';position:absolute;inset:4% 21% 4% 0;z-index:-1;background:repeating-linear-gradient(118deg,transparent 0 18px,#161614 19px 21px,transparent 22px 29px),#fa4c2d;transform:rotate(-7deg);box-shadow:0 8px 18px #31150022}
+.record{width:91%;margin-left:9%;cursor:pointer;transition:transform .3s}
+.record:hover{transform:translateY(-4px)}
+.record.playing svg{animation:spin 8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.record:focus-visible{outline:3px solid #ff5833;outline-offset:6px}
+#identity{display:inline-block;border:1px solid #99958c;border-radius:30px;max-width:155px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:8px 14px}
+#story{padding-top:12px}
+#story h2{font-size:36px;margin:12px 0 20px;letter-spacing:-.04em}
+footer{border-top:1px solid #aaa69d;padding-top:20px}
+@media(max-width:760px){
+ header{height:auto;padding:18px 0;gap:10px}header svg{width:64px;flex-shrink:0}nav{justify-content:flex-end;flex-wrap:wrap;gap:10px}
+ #identity{font-size:12px;max-width:104px;padding:5px 9px}
+ article{grid-template-columns:1fr;gap:18px;padding:26px 0}
+ h1{margin:18px 0;font-size:clamp(64px,18vw,96px)}
+ .lead{font-size:20px}
+figure{width:min(64vw,300px);margin:0 auto}
+#identity{max-width:80px}nav{gap:9px}nav a{font-size:13px}
+}
+nav #circle{color:#c13621}
+@media(max-width:540px){header{flex-wrap:wrap}nav{flex:1;gap:8px}nav a{white-space:nowrap}nav button{padding:5px 8px}header svg{width:52px}nav a:first-child{display:none}}
+@media(prefers-reduced-motion:reduce){.record.playing svg{animation:none}}

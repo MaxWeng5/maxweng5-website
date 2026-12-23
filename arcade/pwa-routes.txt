@@ -1,0 +1,21 @@
+const resources=new Map([['/party','text/html'],['/party.css','text/css'],['/party.js','application/javascript'],['/home','text/html'],['/sw.js','application/javascript'],['/app.webmanifest','application/manifest+json'],['/offline.html','text/html'],['/shell.js','application/javascript'],['/shell.css','text/css'],...['180','192','512'].map(n=>['/max-'+n+'.png','image/png'])])
+if(req.method==='GET'&&resources.has(pathOnly)){
+ const data=readFileSync(pathOnly==='/party'?'party.html':pathOnly==='/home'?'home.html':pathOnly.slice(1))
+ res.writeHead(200,{'Content-Type':resources.get(pathOnly)+(pathOnly.endsWith('.png')?'':'; charset=utf-8'),'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'})
+ res.end(data);return
+}
+if(req.method==='GET'&&pathOnly==='/site-content'){
+ const {get}=await import('node:http')
+ const data=await new Promise((resolve,reject)=>{
+  const r=get('http://127.0.0.1:31883/public',{headers:{Host:'admin.maxweng5.com'}},reply=>{
+   const parts=[]
+   reply.on('data',c=>parts.push(c))
+   reply.on('end',()=>reply.statusCode===200?resolve(Buffer.concat(parts)):reject(Error()))
+   reply.on('error',reject)
+  })
+  r.setTimeout(4000,()=>r.destroy(Error()))
+  r.on('error',reject)
+ })
+ res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
+ res.end(data);return
+}

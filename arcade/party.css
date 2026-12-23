@@ -1,0 +1,37 @@
+#party{margin:auto;width:min(94%,590px);padding:20px 0 50px;overflow-wrap:anywhere}
+#party a{color:inherit;text-decoration:none}
+#party article{border:1px solid #78968660;border-radius:20px;background:#fffdf7;padding:clamp(12px,4vw,24px);margin:12px 0}
+#party h1{font-size:34px;margin:8px 0 0;letter-spacing:-1px}
+#party h2{font-size:19px;margin:12px 0}
+#party p{margin:9px 0}
+#party button,#party input{box-sizing:border-box;color:inherit;background:transparent;border:1px solid #82928785;padding:10px 13px;border-radius:14px;font:inherit;cursor:pointer;margin:4px 6px 4px 0}
+#party button:disabled{cursor:default;opacity:.6}
+#party input{width:100%;margin:6px 0 10px;cursor:text}
+#party .go{color:#fff;background:#155c4a;border-color:transparent;font-weight:700}
+#party .hint{font-size:14px;opacity:.84}
+#party output{color:#c34428;display:block}
+#party .grid{display:grid;grid-template-columns:repeat(15,1fr);position:relative;background:#eabb78;border-radius:10px;overflow:hidden;aspect-ratio:1;margin:15px 0;touch-action:manipulation}
+#party .grid:before{content:'';position:absolute;inset:3.333%;background:linear-gradient(#986531 1px,transparent 1px),linear-gradient(90deg,#986531 1px,transparent 1px);background-size:7.142857% 7.142857%;border-bottom:1px solid #986531;border-right:1px solid #986531}
+#party .grid button{margin:0;border:0;position:relative;padding:0;opacity:1;min-width:0}
+#party .grid button:before{content:'';position:absolute;inset:6%;border-radius:50%}
+#party .grid .star:before{inset:40%;background:#704421}
+#party .grid .black:before{background:radial-gradient(circle at 32% 24%,#626562,#111 61%);box-shadow:1px 2px 3px #0006}
+#party .grid .white:before{background:radial-gradient(circle at 32% 24%,white,#f7f4ef 60%,#a8977b);box-shadow:1px 2px 3px #0005}
+#party .grid .last:after{content:'';position:absolute;inset:39%;border-radius:50%;background:#ff4e2c}
+#party .log{max-height:32dvh;overflow:auto;padding:10px 14px;background:#7b937c16;border-radius:12px}
+#party .word{width:100%;font-size:20px;font-weight:700;background:#ba814825}
+html[data-dark=true] #party article{background:#192b27}
+html[data-dark=true] #party output{color:#ff9c83}
+#party .felt{background:radial-gradient(ellipse at center,#19785c,#073d34);border:3px double #c09b5f;border-radius:24px;text-align:center;color:#ffedc3;padding:10px}
+#party .p-cards{display:flex;gap:5px;justify-content:center;margin:7px 0}
+#party .p-cards span{display:grid;place-items:center;background:#fffaf0;color:#192c36;border-radius:6px;width:min(13vw,54px);aspect-ratio: .77;box-shadow:0 2px 3px #1114;font:bold clamp(16px,5vw,22px) Georgia}
+#party .p-cards .red{color:#c42930}
+#party .p-cards .empty{color:#fff7;background:#002c253d;border:1px dashed #fffb}
+#party .seat{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px;border-bottom:1px solid #9995}
+#party .seat small,#party .timer{display:block;font-size:12px;opacity:.85}
+#party .seat.active{background:#e5b55045;border-left:4px solid #dca132}
+#party .seat .p-cards span{width:34px;font-size:15px}
+#party .seat strong{white-space:nowrap;font-size:14px}
+#party .coach{border-left:3px solid #d3a352;background:#d9ac5022;padding:10px 14px;margin:10px 0;border-radius:6px;font-size:14px;line-height:1.55}
+#party .coach p{margin:4px 0}
+#party summary{cursor:pointer;margin:14px 0;font-weight:bold}

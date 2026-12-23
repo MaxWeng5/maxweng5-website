@@ -1,0 +1,23 @@
+import {mailer} from './mail.mjs'
+const mailToken=process.env.RESEND_API_KEY||''
+const mail=mailer(mailToken)
+import {roomChat} from './chat.mjs'
+const chat=roomChat(d)
+const hub=players(d),bridge=readFileSync(process.env.CREDENTIALS_DIRECTORY+'/bridge','utf8')
+import {community} from './community.mjs'
+const wall=community(d,hub)
+import {network} from './network.mjs'
+const net=network(d,hub,wall,mail.revoke)
+import {party} from './party.mjs'
+const playParty=party(d,hub,net)
+const limits=new Map()
+setInterval(()=>limits.clear(),60000).unref()
+async function body(req){
+ let chunks=[],n=0
+ for await(const c of req){if((n+=c.length)>(req.url==='/social'?216000:4096))throw '请求太长';chunks.push(c)}
+ return JSON.parse(Buffer.concat(chunks).toString())
+}
+createServer(async(req,res)=>{
+ if(req.method!=='POST'||req.headers.authorization!=='Bearer '+bridge){res.writeHead(403);res.end();return}
+ try{const b=await body(req),result=net.admin(b);if(b.a==='close')chat.clear(b.id);res.end(JSON.stringify(result))}catch(e){res.end(JSON.stringify({error:typeof e==='string'?e:'操作失败'}))}
+}).listen(31884,'127.0.0.1')

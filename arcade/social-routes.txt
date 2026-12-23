@@ -1,0 +1,14 @@
+const pathOnly=req.url.split('?')[0]
+if(req.method==='GET'&&pathOnly==='/identity'){
+ const site='https://maxweng5.com'
+ if(req.headers.origin!==site||req.headers.host!=='play.maxweng5.com'||req.headers['x-forwarded-proto']!=='https'){res.writeHead(403);res.end();return}
+ const u=hub.member(req.headers.cookie?.match(/(?:^|; *)__Host-mw=([0-9a-f]{64})(?:;|$)/)?.[1]||'')
+ if(req.url==='/identity?view=1')net.visit(u,true)
+ res.writeHead(200,{'Access-Control-Allow-Origin':site,'Access-Control-Allow-Credentials':'true','Vary':'Origin','Content-Type':'application/json','Cache-Control':'private,no-store'})
+ res.end(JSON.stringify({community:true,groupChat:true,appReady:true,...net.settings(),name:u&&!u.blocked?u.icon+' '+u.name:null}));return
+}
+if(req.method==='GET'&&['/space','/space.js','/community','/community/','/club.css','/club.js'].includes(pathOnly)){
+ const [file,mime]=pathOnly==='/space'?['space.html','text/html']:pathOnly==='/space.js'?['space.js','application/javascript']:pathOnly==='/club.css'?['club.css','text/css']:pathOnly==='/club.js'?['club.js','application/javascript']:['community.html','text/html']
+ res.writeHead(200,{'Content-Type':mime+'; charset=utf-8','Cache-Control':'private,no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"})
+ res.end(readFileSync(file));return
+}
